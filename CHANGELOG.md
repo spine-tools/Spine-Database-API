@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `arrow_value.from_database()` now properly masks index columns for uneven Maps
+  instead of using a union array with null array as child to represent the missing indices.
+
 ### Deprecated
 
 ### Removed
