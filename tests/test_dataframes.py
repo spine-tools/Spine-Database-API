@@ -176,6 +176,36 @@ class TestToDataframe(AssertSuccessTestCase):
             self.assertTrue(dataframe.equals(expected))
             self.assertEqual(dataframe.attrs, {"t": {"ignore_year": "false", "repeat": "false"}})
 
+    def test_uneven_nested_map_with_textual_values(self):
+        with DatabaseMapping("sqlite://", create=True) as db_map:
+            map_value = Map(
+                ["hash", "version", "build_time", "elapsed_time"],
+                ["deadbeef", "1.11.111", Map(["model=simple"], ["2 seconds 3 milliseconds"]), "5 seconds"],
+            )
+            db_map.add_entity_class(name="Object")
+            db_map.add_parameter_definition(name="length", entity_class_name="Object")
+            db_map.add_entity(name="spoon", entity_class_name="Object")
+            value_item = db_map.add_parameter_value(
+                entity_class_name="Object",
+                entity_byname=("spoon",),
+                parameter_definition_name="length",
+                alternative_name="Base",
+                parsed_value=map_value,
+            )
+            dataframe = spine_df.to_dataframe(value_item)
+            expected = pd.DataFrame(
+                {
+                    "entity_class_name": pd.Series(4 * ["Object"], dtype="category"),
+                    "Object": pd.Series(4 * ["spoon"], dtype="string"),
+                    "parameter_definition_name": pd.Series(4 * ["length"], dtype="category"),
+                    "alternative_name": pd.Series(4 * ["Base"], dtype="category"),
+                    "col_1": ["hash", "version", "build_time", "elapsed_time"],
+                    "col_2": [None, None, "model=simple", None],
+                    "value": ["deadbeef", "1.11.111", "2 seconds 3 milliseconds", "5 seconds"],
+                }
+            )
+            pd.testing.assert_frame_equal(dataframe, expected)
+
 
 class TestAddOrUpdateFrom(AssertSuccessTestCase):
     def test_add_simple_parameter_value(self):

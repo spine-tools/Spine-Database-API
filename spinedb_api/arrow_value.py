@@ -46,7 +46,7 @@ _DATA_TYPE_TO_ARROW_TYPE = {
 _ARROW_TYPE_TO_DATA_TYPE = dict(zip(_DATA_TYPE_TO_ARROW_TYPE.values(), _DATA_TYPE_TO_ARROW_TYPE.keys()))
 
 _DATA_CONVERTER = {
-    "date_time": lambda data: numpy.array(data, dtype="datetime64[s]"),
+    "date_time": lambda data: [numpy.datetime64(x, "s") for x in data],
 }
 
 
@@ -254,16 +254,44 @@ def collect_nested_index_names(index_names1, index_names2):
 def build_x_array(uneven_data, i):
     by_type = defaultdict(list)
     types_and_offsets = []
+    default_type = None
+    has_mask = False
     for row in uneven_data:
         try:
             data_type, x = row[i]
         except IndexError:
-            x = None
-            data_type = "null"
+            types_and_offsets.append(("null", -1))
+            has_mask = True
+            continue
+        else:
+            if default_type is None:
+                default_type = data_type
         x_list = by_type[data_type]
         x_list.append(x)
         types_and_offsets.append((data_type, len(x_list) - 1))
+    if has_mask:
+        by_type[default_type], types_and_offsets = _apply_mask_to_default_type(
+            by_type[default_type], types_and_offsets, default_type
+        )
     return union_array(by_type, types_and_offsets)
+
+
+def _apply_mask_to_default_type(
+    default_values: list, types_and_offsets: list[tuple[str, int]], default_type: str
+) -> tuple[list, list[tuple[str, int]]]:
+    nulless_types_and_offsets = []
+    nullful_default_values = []
+    for type_, offset in types_and_offsets:
+        if type_ == "null":
+            nullful_default_values.append(None)
+            nulless_types_and_offsets.append((default_type, len(nullful_default_values) - 1))
+        else:
+            if type_ == default_type:
+                nullful_default_values.append(default_values[offset])
+                nulless_types_and_offsets.append((type_, len(nullful_default_values) - 1))
+            else:
+                nulless_types_and_offsets.append((type_, offset))
+    return nullful_default_values, nulless_types_and_offsets
 
 
 def build_y_array(y_list):
