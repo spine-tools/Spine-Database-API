@@ -16,6 +16,7 @@ from datetime import datetime
 import json
 import pickle
 import unittest
+from unittest import mock
 import dateutil.parser
 from dateutil.relativedelta import relativedelta
 import numpy as np
@@ -754,6 +755,52 @@ class TestParameterValue(unittest.TestCase):
                     ]
                 ],
             },
+        )
+        self.assertEqual(value_type, "map")
+
+    def test_Map_to_database_converts_each_nested_map_once(self):
+        map_value = Map(["a"], [1.1])
+        for _ in range(3):
+            map_value = Map(["a"], [map_value])
+        with mock.patch.object(Map, "to_dict", autospec=True, side_effect=Map.to_dict) as to_dict:
+            to_database(map_value)
+        self.assertEqual(to_dict.call_count, 4)
+
+    def test_Map_to_database_unevenly_nested_map_with_all_value_types(self):
+        leaf_map = Map(
+            [DateTime("2020-01-01T13:00"), DateTime("2020-01-01T14:00")],
+            [DateTime("2020-01-02T12:00"), Duration("3 hours")],
+            index_name="leaf index",
+        )
+        nested_map = Map(
+            [Duration("1 hour"), Duration("2 hours"), Duration("3 hours"), Duration("4 hours"), Duration("5 hours")],
+            [
+                leaf_map,
+                TimeSeriesFixedResolution("2020-01-01T00:00", "1h", [2.3, 4.5], False, True),
+                TimeSeriesVariableResolution(["2020-01-01T12:00", "2020-01-02T12:00"], [-2.3, -4.5], False, False),
+                TimePattern(["M1-6", "M7-12"], [1.1, 2.2]),
+                Array(["x", "y"], index_name="array index"),
+            ],
+        )
+        map_value = Map(
+            ["map", "array", "number", "string", "true", "false", "none"],
+            [nested_map, Array([Duration("1 day")]), 5.5, "text", True, False, None],
+        )
+        db_value, value_type = to_database(map_value)
+        self.assertEqual(
+            db_value,
+            b'{"index_type": "str", "rank": 3, "data": ['
+            b'["map", {"type": "map", "index_type": "duration", "rank": 2, "data": ['
+            b'["1h", {"type": "map", "index_type": "date_time", "rank": 1, "data": ['
+            b'["2020-01-01T13:00:00", {"type": "date_time", "data": "2020-01-02T12:00:00"}], '
+            b'["2020-01-01T14:00:00", {"type": "duration", "data": "3h"}]], "index_name": "leaf index"}], '
+            b'["2h", {"type": "time_series", "index": {"start": "2020-01-01 00:00:00", "resolution": "1h", '
+            b'"ignore_year": false, "repeat": true}, "data": [2.3, 4.5]}], '
+            b'["3h", {"type": "time_series", "data": {"2020-01-01T12:00:00": -2.3, "2020-01-02T12:00:00": -4.5}}], '
+            b'["4h", {"type": "time_pattern", "data": {"M1-6": 1.1, "M7-12": 2.2}}], '
+            b'["5h", {"type": "array", "value_type": "str", "data": ["x", "y"], "index_name": "array index"}]]}], '
+            b'["array", {"type": "array", "value_type": "duration", "data": ["1D"]}], '
+            b'["number", 5.5], ["string", "text"], ["true", true], ["false", false], ["none", null]]}',
         )
         self.assertEqual(value_type, "map")
 

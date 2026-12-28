@@ -686,7 +686,7 @@ def _map_value_to_database(value: Value) -> tuple[Optional[Union[bool, float, st
             rank = 1
         else:
             rank = 0
-        return {"type": value.TYPE, **value.to_dict()}, rank
+        return {"type": value.TYPE, **value_dict}, rank
     return value, 0
 
 

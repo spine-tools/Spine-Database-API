@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Nested Maps are no longer converted repeatedly when they are written to the database.
+  Previously, the work doubled with each nesting level.
+
 ### Security
 
 ## [0.36.8]
