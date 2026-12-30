@@ -16,6 +16,7 @@ from datetime import datetime
 import json
 import pickle
 import unittest
+import unittest.mock
 import dateutil.parser
 from dateutil.relativedelta import relativedelta
 import numpy as np
@@ -756,6 +757,38 @@ class TestParameterValue(unittest.TestCase):
             },
         )
         self.assertEqual(value_type, "map")
+
+    def test_Map_to_database_converts_each_nested_map_once(self):
+        map_value = Map(["a"], [1.1])
+        for _ in range(3):
+            map_value = Map(["a"], [map_value])
+        with unittest.mock.patch.object(Map, "to_dict", autospec=True, side_effect=Map.to_dict) as to_dict:
+            to_database(map_value)
+        self.assertEqual(to_dict.call_count, 4)
+
+    def test_Map_to_database_unevenly_nested_map_with_all_value_types(self):
+        leaf_map = Map(
+            [DateTime("2020-01-01T13:00"), DateTime("2020-01-01T14:00")],
+            [DateTime("2020-01-02T12:00"), Duration("3 hours")],
+            index_name="leaf index",
+        )
+        nested_map = Map(
+            [Duration("1 hour"), Duration("2 hours"), Duration("3 hours"), Duration("4 hours"), Duration("5 hours")],
+            [
+                leaf_map,
+                TimeSeriesFixedResolution("2020-01-01T00:00", "1h", [2.3, 4.5], False, True),
+                TimeSeriesVariableResolution(["2020-01-01T12:00", "2020-01-02T12:00"], [-2.3, -4.5], False, False),
+                TimePattern(["M1-6", "M7-12"], [1.1, 2.2]),
+                Array(["x", "y"], index_name="array index"),
+            ],
+        )
+        map_value = Map(
+            ["map", "array", "number", "string", "true", "false", "none"],
+            [nested_map, Array([Duration("1 day")]), 5.5, "text", True, False, None],
+        )
+        db_value, value_type = to_database(map_value)
+        self.assertEqual(value_type, "map")
+        self.assertEqual(from_database(db_value, value_type), map_value)
 
     def test_Array_of_floats_to_database(self):
         array = Array([-1.1, -2.2, -3.3])
