@@ -385,6 +385,16 @@ def _make_scenario_filtered_parameter_value_sq(db_map, state):
         db_map.query(ext_parameter_value_sq)
         .filter(ext_parameter_value_sq.c.desc_rank_row_number == 1)
         .outerjoin(ext_entity_sq, ext_parameter_value_sq.c.entity_id == ext_entity_sq.c.id)
+    ).with_entities(
+        ext_parameter_value_sq.c.id,
+        ext_parameter_value_sq.c.parameter_definition_id,
+        ext_parameter_value_sq.c.entity_class_id,
+        ext_parameter_value_sq.c.entity_id,
+        ext_parameter_value_sq.c.value,
+        ext_parameter_value_sq.c.type,
+        ext_parameter_value_sq.c.list_value_id,
+        ext_parameter_value_sq.c.commit_id,
+        ext_parameter_value_sq.c.alternative_id,
     )
     return filter_by_active_elements(db_map, filtered_by_entity_activity, ext_entity_sq).subquery()
 

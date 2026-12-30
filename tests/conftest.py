@@ -11,9 +11,15 @@
 ######################################################################################################################
 import pytest
 from spinedb_api import DatabaseMapping
+from spinedb_api.helpers import sqlite_url_string
 
 
 @pytest.fixture
 def db_map():
     with DatabaseMapping("sqlite://", create=True) as db_map:
         yield db_map
+
+
+@pytest.fixture
+def sqlite_url(tmp_path):
+    yield sqlite_url_string(tmp_path / "db.sqlite")

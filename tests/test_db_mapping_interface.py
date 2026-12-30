@@ -10,7 +10,8 @@
 # this program. If not, see <http://www.gnu.org/licenses/>.
 ######################################################################################################################
 import unittest
-from spinedb_api import Asterisk, DatabaseMapping, SpineDBAPIError
+from spinedb_api import Asterisk, DatabaseMapping, SpineDBAPIError, append_filter_config
+from spinedb_api.filters.scenario_filter import scenario_filter_config
 
 
 class TestItem(unittest.TestCase):
@@ -181,23 +182,55 @@ class TestUpdate(unittest.TestCase):
             self.assertEqual(alternative["description"], "Updated description.")
 
 
-class TestAddOrUpdate(unittest.TestCase):
-    def test_adds_alternative_if_it_doesnt_exist(self):
-        with DatabaseMapping("sqlite://", create=True) as db_map:
-            mapped_table = db_map.mapped_table("alternative")
-            alternative = db_map.add_or_update(mapped_table, name="new", description="New alternative.")
-            self.assertEqual(alternative["name"], "new")
-            self.assertEqual(alternative["description"], "New alternative.")
+class TestAddOrUpdate:
+    def test_adds_alternative_if_it_doesnt_exist(self, db_map):
+        mapped_table = db_map.mapped_table("alternative")
+        alternative = db_map.add_or_update(mapped_table, name="new", description="New alternative.")
+        assert alternative["name"] == "new"
+        assert alternative["description"] == "New alternative."
 
-    def test_updates_existing_alternative(self):
-        with DatabaseMapping("sqlite://", create=True) as db_map:
-            added = db_map.add_alternative(name="new", description="New alternative.")
-            mapped_table = db_map.mapped_table("alternative")
-            updated = db_map.add_or_update(mapped_table, name="new", description="Modified description.")
-            self.assertEqual(updated["name"], "new")
-            self.assertEqual(updated["description"], "Modified description.")
-            self.assertEqual(added["name"], "new")
-            self.assertEqual(added["description"], "Modified description.")
+    def test_updates_existing_alternative(self, db_map):
+        added = db_map.add_alternative(name="new", description="New alternative.")
+        mapped_table = db_map.mapped_table("alternative")
+        updated = db_map.add_or_update(mapped_table, name="new", description="Modified description.")
+        assert updated["name"] == "new"
+        assert updated["description"] == "Modified description."
+        assert added["name"] == "new"
+        assert added["description"] == "Modified description."
+
+    def test_updating_existing_value_with_scenario_filter(self, sqlite_url):
+        with DatabaseMapping(sqlite_url, create=True) as db_map:
+            db_map.add_scenario(name="Baseline")
+            db_map.add_scenario_alternative(scenario_name="Baseline", alternative_name="Base", rank=0)
+            db_map.add_entity_class(name="Object")
+            db_map.add_parameter_definition(entity_class_name="Object", name="X")
+            db_map.add_entity(entity_class_name="Object", name="fork")
+            db_map.add_parameter_value(
+                entity_class_name="Object",
+                entity_byname=("fork",),
+                parameter_definition_name="X",
+                alternative_name="Base",
+                parsed_value=2.3,
+            )
+            db_map.commit_session("Add test data.")
+        url = append_filter_config(sqlite_url, scenario_filter_config("Baseline"))
+        with DatabaseMapping(url) as db_map:
+            db_map.add_or_update_parameter_value(
+                entity_class_name="Object",
+                entity_byname=("fork",),
+                parameter_definition_name="X",
+                alternative_name="Base",
+                parsed_value=3.2,
+            )
+            assert (
+                db_map.parameter_value(
+                    entity_class_name="Object",
+                    entity_byname=("fork",),
+                    parameter_definition_name="X",
+                    alternative_name="Base",
+                )["parsed_value"]
+                == 3.2
+            )
 
 
 class TestAddOrUpdateByType(unittest.TestCase):
@@ -260,7 +293,3 @@ class TestRestore(unittest.TestCase):
             mapped_table = db_map.mapped_table("scenario")
             with self.assertRaisesRegex(SpineDBAPIError, "no scenario matching {'name': 'non-existent'}"):
                 db_map.restore(mapped_table, name="non-existent")
-
-
-if __name__ == "__main__":
-    unittest.main()
