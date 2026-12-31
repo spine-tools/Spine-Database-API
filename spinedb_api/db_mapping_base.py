@@ -17,7 +17,7 @@ from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Any, ClassVar, Optional, Type, TypedDict, Union
 from sqlalchemy import Subquery
 from sqlalchemy.orm import Query
-from .exception import SpineDBAPIError
+from .exception import ItemExists, SpineDBAPIError
 from .helpers import Asterisk, AsteriskType, ItemType
 from .mapped_item_status import Status
 from .temp_id import TempId, resolve
@@ -495,7 +495,7 @@ class MappedTable(dict):
             except SpineDBAPIError:
                 continue
             if unique_item is not current_item and unique_item.is_valid():
-                raise SpineDBAPIError(f"there's already a {self.item_type} with {dict(zip(key, value))}")
+                raise ItemExists(f"there's already a {self.item_type} with {dict(zip(key, value))}")
 
     def item_to_remove(self, id_: TempId | int | AsteriskType) -> MappedItemBase:
         if id_ is Asterisk:

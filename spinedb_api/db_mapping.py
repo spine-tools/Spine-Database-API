@@ -41,7 +41,14 @@ from .compatibility import CompatibilityTransformations, compatibility_transform
 from .db_mapping_base import DatabaseMappingBase, MappedItemBase, MappedTable, PublicItem
 from .db_mapping_commit_mixin import DatabaseMappingCommitMixin
 from .db_mapping_query_mixin import DatabaseMappingQueryMixin
-from .exception import NothingToCommit, NothingToRollback, SpineDBAPIError, SpineDBVersionError, SpineIntegrityError
+from .exception import (
+    ItemExists,
+    NothingToCommit,
+    NothingToRollback,
+    SpineDBAPIError,
+    SpineDBVersionError,
+    SpineIntegrityError,
+)
 from .filters.tools import (
     apply_filter_stack,
     clear_filter_configs,
@@ -63,7 +70,7 @@ from .helpers import (
 from .mapped_item_status import Status
 from .mapped_items import ITEM_CLASS_BY_TYPE
 from .spine_db_client import get_db_url_from_server
-from .temp_id import TempId, resolve
+from .temp_id import TempId
 
 logging.getLogger("alembic").setLevel(logging.CRITICAL)
 
@@ -618,7 +625,7 @@ class DatabaseMapping(DatabaseMappingQueryMixin, DatabaseMappingCommitMixin, Dat
         """
         try:
             return self.add(mapped_table, **kwargs)
-        except SpineDBAPIError:
+        except ItemExists:
             pass
         return self.update(mapped_table, **kwargs)
 
