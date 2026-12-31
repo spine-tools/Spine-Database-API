@@ -1176,10 +1176,37 @@ class ListValueItem(ParsedValueBase):
     _alt_references = {("parameter_value_list_name",): ("parameter_value_list", ("name",))}
     _internal_fields = {"parameter_value_list_id": (("parameter_value_list_name",), "id")}
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._old_value: bytes | None = None
+
     def __getitem__(self, key):
         if key == "value_and_type":
             return (self["value"], self["type"])
         return super().__getitem__(key)
+
+    def update(self, other):
+        self._old_value = self["value"]
+        super().update(other)
+
+    def cascade_update(self, update_referrers):
+        super().cascade_update(update_referrers)
+        new_value = self["parsed_value"]
+        definition_table = self.db_map.mapped_table("parameter_definition")
+        value_table = self.db_map.mapped_table("parameter_value")
+        list_id = self["parameter_value_list_id"]
+        self.db_map.fetch_all("parameter_definition")
+        self.db_map.fetch_all("parameter_value")
+        for definition in definition_table.values():
+            if definition["parameter_value_list_id"] != list_id:
+                continue
+            definition_id = dict.__getitem__(definition, "id")
+            if definition["default_value"] == self._old_value:
+                self.db_map.update(definition_table, id=definition_id, parsed_value=new_value)
+            for value in value_table.values():
+                if value["parameter_definition_id"] != definition_id or value["value"] != self._old_value:
+                    continue
+                self.db_map.update(value_table, id=dict.__getitem__(value, "id"), parsed_value=new_value)
 
 
 class AlternativeItem(MappedItemBase):

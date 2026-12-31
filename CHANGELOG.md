@@ -9,10 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added a new exception `ItemExists` which is raised when adding an item
+  while database mapping already has an item with the same unique key.
+
 ### Changed
 
 - `arrow_value.from_database()` now properly masks index columns for uneven Maps
   instead of using a union array with null array as child to represent the missing indices.
+- `DatabaseMapping.add_or_update()` now raises `SpineDBAPIError` for failed adds/updates more often
+  covering some corner cases.
+- `import_data()` now returns error messages when updating an item fails
+  instead of silently ignoring the error in some corner cases.
 
 ### Deprecated
 

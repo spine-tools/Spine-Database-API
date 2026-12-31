@@ -98,3 +98,7 @@ class NothingToRollback(SpineDBAPIError):
 
     def __init__(self):
         super().__init__("Nothing to rollback.")
+
+
+class ItemExists(SpineDBAPIError):
+    """A notification that a mapped item cannot be added since it already exists."""

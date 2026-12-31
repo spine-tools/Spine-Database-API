@@ -10,6 +10,7 @@
 # this program. If not, see <http://www.gnu.org/licenses/>.
 ######################################################################################################################
 import unittest
+import pytest
 from spinedb_api import Asterisk, DatabaseMapping, SpineDBAPIError, append_filter_config
 from spinedb_api.filters.scenario_filter import scenario_filter_config
 
@@ -231,6 +232,23 @@ class TestAddOrUpdate:
                 )["parsed_value"]
                 == 3.2
             )
+
+    def test_error_during_add_or_update_raises(self, db_map):
+        db_map.add_entity_class(name="unit")
+        db_map.add_entity(entity_class_name="unit", name="u")
+        for name, x in (("L1", "y"), ("L2", "x")):
+            db_map.add_parameter_value_list(name=name)
+            db_map.add_list_value(parameter_value_list_name=name, parsed_value=x, index=0)
+        db_map.add_parameter_definition(entity_class_name="unit", name="p", parameter_value_list_name="L1")
+        key = dict(
+            entity_class_name="unit", parameter_definition_name="p", entity_byname=("u",), alternative_name="Base"
+        )
+        value_item = db_map.add_parameter_value(**key, parsed_value="y")
+        value_item.remove()
+        definition_item = db_map.get_parameter_definition_item(entity_class_name="unit", name="p")
+        definition_item.update(parameter_value_list_name="L2")
+        with pytest.raises(SpineDBAPIError, match="^value y of p for \\('u',\\) is not in L2$"):
+            db_map.add_or_update_parameter_value(**key, parsed_value="y")
 
 
 class TestAddOrUpdateByType(unittest.TestCase):
