@@ -146,9 +146,15 @@ def import_data(
     for item_type, items in get_data_for_import(
         db_map, all_errors, unparse_value=unparse_value, fix_value_conflict=conflict_fixer, **kwargs
     ):
-        added, updated, errors = db_map.add_update_items(item_type, *items, strict=False)
-        num_imports += len(added + updated)
-        all_errors.extend(errors)
+        mapped_table = db_map.mapped_table(item_type)
+        for item in items:
+            try:
+                result = db_map.add_or_update(mapped_table, **item)
+            except SpineDBAPIError as error:
+                all_errors.append(str(error))
+            else:
+                if result is not None:
+                    num_imports += 1
     return num_imports, all_errors
 
 
