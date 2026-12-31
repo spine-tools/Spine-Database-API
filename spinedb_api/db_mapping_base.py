@@ -503,9 +503,11 @@ class MappedTable(dict):
         return self.find_item_by_id(id_)
 
     def add_unique(self, item: MappedItemBase) -> None:
-        id_ = item["id"]
+        id_ = dict.__getitem__(item, "id")
         for key, value in item.unique_values_for_item(item):
-            self._ids_by_unique_key_value.setdefault(key, {}).setdefault(value, []).append(id_)
+            ids = self._ids_by_unique_key_value.setdefault(key, {}).setdefault(value, [])
+            if id_ not in ids:
+                ids.append(id_)
 
     def remove_unique(self, item: MappedItemBase) -> None:
         id_ = dict.__getitem__(item, "id")
